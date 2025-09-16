@@ -880,6 +880,19 @@ class _Connection(object):
                     # when data is {}{.*} types
                     if str(ex).startswith("Extra data"):
                         return json.loads(re.sub(r"\s?{\s?}\s?", "", rpc_rsp_e.text))
+                    elif "Invalid \\escape" in str(
+                        ex
+                    ) or "Invalid control character" in str(ex):
+                        try:
+                            escaped_text = re.sub(
+                                r'\\(?!["\\/bfnrt])', r"\\\\", rpc_rsp_e.text
+                            )
+                            return json.loads(escaped_text)
+                        except ValueError:
+                            cleaned_text = re.sub(
+                                r'\\(?!["\\/bfnrt])', "", rpc_rsp_e.text
+                            )
+                            return json.loads(cleaned_text)
                     else:
                         raise JSONLoadError(ex, rpc_rsp_e.text)
             else:
