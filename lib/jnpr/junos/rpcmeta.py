@@ -158,6 +158,73 @@ class _RpcMetaExec(object):
             response.tag = "data"
         return response
 
+    def get_config_with_commit_scripts(
+        self,
+        filter_xml=None,
+        options={},
+        model=None,
+        namespace=None,
+        remove_ns=True,
+        **kwargs
+    ):
+        """
+        Enhanced version of get_config() that properly handles commit-scripts scenarios.
+        
+        When using 'commit-scripts': 'apply', the standard get_config() method only 
+        returns the first child element of the RPC response, potentially losing 
+        configuration data when commit scripts generate warnings or additional output.
+        
+        This method uses getparent() to access the complete RPC response when 
+        commit-scripts are detected in the options.
+        
+        The issue occurs because the execute() method in device.py (lines 897-902) 
+        intentionally returns only the first child element (rpc_rsp_e[0]) of the 
+        <rpc-reply>, which works for most cases but fails when commit scripts 
+        generate additional output elements like warnings.
+        
+        Three solutions were considered:
+        1. Use getparent() to access the full response (IMPLEMENTED)
+        2. Use the lower-level execute() method directly  
+        3. Handle warnings explicitly using ignore_warning
+        
+        Solution 1 (getparent) was chosen as it maintains compatibility with 
+        existing code while providing access to the complete response.
+        
+        Usage examples:
+        
+        data = dev.rpc.get_config(options={'commit-scripts': 'apply'})
+        
+        data = dev.rpc.get_config_with_commit_scripts(options={'commit-scripts': 'apply'})
+        
+        full_response = dev.rpc.get_config_with_commit_scripts(options={'commit-scripts': 'apply'})
+        warnings = full_response.findall('.//warning')
+        config = full_response.find('.//configuration')
+        
+        :param filter_xml: Same as get_config()
+        :param options: Same as get_config() 
+        :param model: Same as get_config()
+        :param namespace: Same as get_config()
+        :param remove_ns: Same as get_config()
+        :param kwargs: Same as get_config()
+        :returns: Complete RPC response when commit-scripts are used, otherwise 
+                 standard get_config() response
+        """
+        response = self.get_config(
+            filter_xml=filter_xml, 
+            options=options, 
+            model=model,
+            namespace=namespace,
+            remove_ns=remove_ns,
+            **kwargs
+        )
+        
+        if options.get('commit-scripts') == 'apply':
+            full_response = response.getparent()
+            if full_response is not None and full_response.tag == 'rpc-reply':
+                return full_response
+        
+        return response
+
     # -----------------------------------------------------------------------
     # get
     # -----------------------------------------------------------------------
