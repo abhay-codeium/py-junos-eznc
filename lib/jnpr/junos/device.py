@@ -899,7 +899,16 @@ class _Connection(object):
         # uplevel they can always call the getparent() method on it.
 
         try:
-            ret_rpc_rsp = rpc_rsp_e[0]
+            # Special handling for get-configuration RPC to ensure we return the <configuration> element
+            if rpc_cmd_e.tag == "get-configuration":
+                # Look for the configuration element specifically
+                config_elem = rpc_rsp_e.find("configuration")
+                if config_elem is not None:
+                    ret_rpc_rsp = config_elem
+                else:
+                    ret_rpc_rsp = rpc_rsp_e[0]
+            else:
+                ret_rpc_rsp = rpc_rsp_e[0]
         except IndexError:
             # For cases where reply are like
             # <rpc-reply>
